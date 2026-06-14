@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CharMap — Vocabulary Analyser</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo"><span class="logo-name">CharMap</span></div>
+
+    <div class="language-select-wrap">
+      <label class="lang-label">Language</label>
+      <select id="languageSelect" onchange="setLanguage(this.value)">
+        <option value="chinese">Chinese (中文)</option>
+        <option value="arabic">Arabic (العربية)</option>
+      </select>
+    </div>
+
+    <nav class="nav-pills">
+      <button class="nav-pill active" data-panel="analyse" onclick="switchPanel('analyse',this)">⬡ Analyse</button>
+      <button class="nav-pill" data-panel="walker" onclick="switchPanel('walker',this)">▷ Word Walker</button>
+      <button class="nav-pill" data-panel="heatmap" onclick="switchPanel('heatmap',this)">▦ Heatmap</button>
+      <button class="nav-pill" data-panel="vocab" onclick="switchPanel('vocab',this)">≡ Vocabulary</button>
+      <button class="nav-pill" data-panel="summary" onclick="switchPanel('summary',this)">◈ Summary</button>
+      <button class="nav-pill" data-panel="interlinear" onclick="switchPanel('interlinear',this)">⇌ Interlinear</button>
+    </nav>
+
+    <div class="sidebar-meta" id="sidebarMeta" style="display:none">
+      <div class="meta-item"><span class="meta-label">Total words</span><span class="meta-val" id="metaTotal">—</span></div>
+      <div class="meta-item"><span class="meta-label">Unique words</span><span class="meta-val" id="metaUnique">—</span></div>
+    </div>
+
+    <div class="tier-legend" id="tierLegend" style="display:none">
+      <p class="legend-title">Tiers</p>
+      <label class="tier-toggle"><span class="dot t1"></span>Essential<span class="tier-count" id="tc1">—</span><input type="checkbox" checked onchange="toggleTier(1,this)"></label>
+      <label class="tier-toggle"><span class="dot t2"></span>High value<span class="tier-count" id="tc2">—</span><input type="checkbox" checked onchange="toggleTier(2,this)"></label>
+      <label class="tier-toggle"><span class="dot t3"></span>Useful<span class="tier-count" id="tc3">—</span><input type="checkbox" checked onchange="toggleTier(3,this)"></label>
+      <label class="tier-toggle"><span class="dot t4"></span>Advanced<span class="tier-count" id="tc4">—</span><input type="checkbox" checked onchange="toggleTier(4,this)"></label>
+      <label class="tier-toggle"><span class="dot t5"></span>Specialist<span class="tier-count" id="tc5">—</span><input type="checkbox" checked onchange="toggleTier(5,this)"></label>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="export-btn" id="exportBtn" onclick="exportCSV()" style="display:none">↓ Export CSV</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ── ANALYSE PANEL ── -->
+    <section class="panel active" id="panel-analyse">
+      <div class="panel-header">
+        <h1>Vocabulary Analyser</h1>
+        <p class="panel-sub" id="analyseSubtitle">Upload an image or paste text. Every word will be extracted and ranked by learning priority.</p>
+      </div>
+
+      <!-- Input tabs -->
+      <div class="input-tabs" id="inputTabs">
+        <button class="input-tab active" onclick="switchInputTab('image',this)">📷 Image</button>
+        <button class="input-tab" onclick="switchInputTab('text',this)">✎ Paste text</button>
+      </div>
+
+      <!-- Image input -->
+      <div id="imageInput">
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()" ondragover="ev(event)" ondrop="drop(event)">
+          <div class="upload-inner">
+            <div class="upload-icon">⬆</div>
+            <p class="upload-title">Drop an image here</p>
+            <p class="upload-sub">News article · poster · worksheet · textbook page</p>
+            <button class="upload-btn" onclick="event.stopPropagation();document.getElementById('fileInput').click()">Choose file</button>
+          </div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
+        </div>
+        <div class="preview-row" id="previewRow" style="display:none">
+          <div class="preview-img-wrap"><img id="previewImg" src="" alt="Uploaded text"></div>
+          <div class="preview-actions">
+            <p id="previewName" class="preview-filename"></p>
+            <button class="analyse-btn" onclick="analyzeImage()">Analyse vocabulary ↗</button>
+            <button class="replace-btn" onclick="document.getElementById('fileInput').click()">Replace image</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Text input -->
+      <div id="textInput" style="display:none">
+        <textarea id="pasteArea" placeholder="Paste your text here…" rows="8"></textarea>
+        <button class="analyse-btn" style="margin-top:12px" onclick="analyzeText()">Analyse vocabulary ↗</button>
+      </div>
+
+      <div class="loading" id="loading" style="display:none">
+        <div class="spinner"></div>
+        <p>Extracting words and assessing learning priority…</p>
+      </div>
+
+      <div class="article-wrap" id="articleWrap" style="display:none">
+        <div class="article-toolbar">
+          <span class="article-toolbar-label">Click any word for details</span>
+          <div class="size-controls">
+            <button onclick="changeSize(-2)">A−</button>
+            <button onclick="changeSize(2)">A+</button>
+          </div>
+        </div>
+        <div class="article-text" id="articleText"></div>
+      </div>
+
+      <div class="detail-card" id="detailCard" style="display:none">
+        <div class="detail-char" id="detailChar"></div>
+        <div class="detail-body">
+          <div class="detail-row"><span id="labelTranslit">Pinyin</span><strong id="dPinyin"></strong></div>
+          <div class="detail-row"><span>Meaning</span><strong id="dMeaning"></strong></div>
+          <div class="detail-row"><span>Tier</span><strong id="dTier"></strong></div>
+          <div class="detail-row"><span id="labelLevel">HSK level</span><strong id="dHsk"></strong></div>
+          <div class="detail-row"><span>Frequency</span><strong id="dFreq"></strong></div>
+          <div class="detail-row tip"><span>Teaching tip</span><strong id="dTip"></strong></div>
+        </div>
+        <button class="detail-close" onclick="closeDetail()">✕</button>
+      </div>
+    </section>
+
+    <!-- ── WORD WALKER PANEL ── -->
+    <section class="panel" id="panel-walker">
+      <div id="walkerEmpty" class="empty-state" style="padding:80px 40px">Analyse a text first.</div>
+      <div id="walkerContent" style="display:none">
+        <!-- Top bar -->
+        <div class="walker-topbar">
+          <div class="walker-topbar-left">
+            <div class="walker-topbar-rank-num" id="wRank">1</div>
+            <div class="walker-topbar-rank-label">rank</div>
+          </div>
+          <div class="walker-topbar-center">
+            <div class="walker-topbar-word" id="wWord"></div>
+            <div class="walker-topbar-translit" id="wTranslit"></div>
+          </div>
+          <div class="walker-topbar-right">
+            <div class="walker-topbar-pct" id="wCovPct">0%</div>
+            <div class="walker-topbar-pct-label" id="wOccurrences">0× in text</div>
+          </div>
+        </div>
+        <!-- Word detail row -->
+        <div class="walker-detail-row">
+          <span class="walker-meaning" id="wMeaning"></span>
+          <div class="walker-chips">
+            <span class="walker-chip tier-chip" id="wTier"></span>
+            <span class="walker-chip" id="wLevel"></span>
+          </div>
+        </div>
+        <!-- Coverage bar -->
+        <div class="coverage-wrap">
+          <div class="coverage-bar-bg">
+            <div class="coverage-bar-fill" id="wCovBar" style="width:0%"></div>
+          </div>
+          <p class="coverage-sub" id="wCovSub"></p>
+        </div>
+        <!-- Nav -->
+        <div class="walker-nav">
+          <button class="walker-btn" onclick="walkerStep(-1)">← Previous</button>
+          <span class="walker-counter" id="wCounter">1 / 1</span>
+          <button class="walker-btn" onclick="walkerStep(1)">Next →</button>
+        </div>
+        <!-- Text -->
+        <div class="walker-text-wrap">
+          <div class="article-text walker-text" id="walkerText"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── HEATMAP PANEL ── -->
+    <section class="panel" id="panel-heatmap">
+      <div class="panel-header">
+        <h1>Frequency Heatmap</h1>
+        <p class="panel-sub">Each cell is one unique word. Size = frequency in the text. Colour = learning tier.</p>
+      </div>
+      <div class="heatmap-controls">
+        <label>Sort by <select id="heatSort" onchange="renderHeatmap()">
+          <option value="freq">Frequency</option>
+          <option value="tier">Tier</option>
+          <option value="alpha">Alphabetical</option>
+        </select></label>
+      </div>
+      <div class="heatmap-container" id="heatmapContainer"><div class="empty-state">Analyse a text first.</div></div>
+      <div class="heatmap-tooltip" id="hmTooltip" style="display:none"></div>
+    </section>
+
+    <!-- ── VOCAB PANEL ── -->
+    <section class="panel" id="panel-vocab">
+      <div class="panel-header">
+        <h1>Vocabulary List</h1>
+        <p class="panel-sub">All words ranked by learning priority. Click a row to highlight it in the text.</p>
+      </div>
+      <div class="vocab-search-row">
+        <input type="text" id="vocabSearch" placeholder="Search words, transliteration, or meaning…" oninput="filterVocab()">
+      </div>
+      <div class="vocab-table-wrap">
+        <table class="vocab-table">
+          <thead><tr>
+            <th onclick="sortVocab('tier')">Tier ↕</th>
+            <th onclick="sortVocab('char')">Word ↕</th>
+            <th onclick="sortVocab('pinyin')" id="thTranslit">Pinyin ↕</th>
+            <th>Meaning</th>
+            <th onclick="sortVocab('hsk_level')" id="thLevel">HSK ↕</th>
+            <th onclick="sortVocab('frequency')">Freq ↕</th>
+            <th>Tip</th>
+          </tr></thead>
+          <tbody id="vocabBody"><tr><td colspan="7" class="empty-state">Analyse a text first.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── SUMMARY PANEL ── -->
+    <section class="panel" id="panel-summary">
+      <div class="panel-header">
+        <h1>Text Summary</h1>
+        <p class="panel-sub">Get a summary at different lengths, then see the most useful vocabulary for this topic.</p>
+      </div>
+      <div id="summaryEmpty" class="empty-state" style="padding:40px">Analyse a text first.</div>
+      <div id="summaryContent" style="display:none">
+        <div class="summary-length-row">
+          <span class="summary-length-label">Summary length</span>
+          <div class="summary-btns">
+            <button class="sum-btn active" data-len="10" onclick="setSummaryLen(10,this)">10 words</button>
+            <button class="sum-btn" data-len="25" onclick="setSummaryLen(25,this)">25 words</button>
+            <button class="sum-btn" data-len="50" onclick="setSummaryLen(50,this)">50 words</button>
+            <button class="sum-btn" data-len="100" onclick="setSummaryLen(100,this)">100 words</button>
+          </div>
+        </div>
+        <div class="summary-box" id="summaryBox">
+          <div class="spinner" style="margin:24px auto"></div>
+        </div>
+        <div id="summaryVocabList" style="display:none"></div>
+      </div>
+    </section>
+
+    <!-- ── INTERLINEAR PANEL ── -->
+    <section class="panel" id="panel-interlinear">
+      <div class="panel-header">
+        <h1>Interlinear Translation</h1>
+        <p class="panel-sub">Original text with word-by-word translation beneath. Highlighted words are culturally or linguistically complex.</p>
+      </div>
+      <div id="interlinearEmpty" class="empty-state" style="padding:40px">Analyse a text first.</div>
+      <div id="interlinearContent" style="display:none">
+        <div class="interlinear-legend">
+          <span class="ilex-chip">highlighted</span> = words needing extra explanation
+        </div>
+        <div id="interlinearText" class="interlinear-wrap"></div>
+        <div id="interlinearExplanations" class="ilex-explanations"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Feedback button -->
+  <button class="feedback-fab" onclick="openFeedback()" title="Give feedback">
+    ✍ Feedback
+  </button>
+
+  <!-- Feedback modal -->
+  <div class="feedback-overlay" id="feedbackOverlay" onclick="closeFeedback(event)">
+    <div class="feedback-modal">
+      <div class="feedback-modal-header">
+        <span>Share feedback</span>
+        <button class="feedback-close" onclick="closeFeedback()">✕</button>
+      </div>
+      <iframe
+        src="https://docs.google.com/forms/d/e/1FAIpQLSdsRwszJKXg9y-_iygsp0GE0CWR5hPGN1oMeVD5zMsmzjIi2Q/viewform?embedded=true"
+        width="100%" height="100%" frameborder="0" marginheight="0" marginwidth="0">
+        Loading…
+      </iframe>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
