@@ -1,4 +1,4 @@
-# Cí — Chinese Vocabulary Relevance Tool
+# CharMap — Chinese Vocabulary Relevance Tool
 
 A web-based tool for Chinese language teachers to upload images of real-world texts and identify vocabulary by learning priority for Year 1 students.
 
